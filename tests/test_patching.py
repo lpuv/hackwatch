@@ -130,3 +130,22 @@ def test_z3ds_compress_roundtrip_and_seek_table(tmp_path):
     assert frames == -(-uncompressed // FRAME_SIZE)
     decompress_z3ds(tmp_path / "game.zcci", tmp_path / "back.3ds")
     assert (tmp_path / "back.3ds").read_bytes() == rom.read_bytes()
+
+
+def test_truncated_bps_is_patch_error(tmp_path):
+    src, dst = _pair(grow=False)
+    patch = make_bps(src, dst)
+    (tmp_path / "src").write_bytes(src)
+    (tmp_path / "patch").write_bytes(patch[:20])
+    with pytest.raises(PatchError):
+        apply_patch("bps", tmp_path / "src", tmp_path / "patch", tmp_path / "out")
+
+
+def test_z3ds_metadata_ends_with_full_item_header():
+    from hackwatch.patching.z3ds import _metadata
+
+    for pad in range(40):
+        meta = _metadata({"compressor": "x" * pad})
+        end = meta.rstrip(b"\x00")
+        assert len(meta) % 0x10 == 0
+        assert len(meta) - len(end) >= 4

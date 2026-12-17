@@ -54,9 +54,10 @@ def check_hack(hack: Hack, settings: Settings, store: Store, client: httpx.Clien
     for step in hack.chain:
         try:
             results.append(check_source(step.source, client))
-        except SourceError as exc:
-            first = store.record_failure(hack.id, step.id, str(exc))
-            return CheckOutcome("failed", created=first, message=str(exc))
+        except Exception as exc:  # noqa: BLE001 - any surprise is a failed check, never "no update"
+            message = str(exc) if isinstance(exc, SourceError) else f"unexpected error: {exc!r}"
+            first = store.record_failure(hack.id, step.id, message)
+            return CheckOutcome("failed", created=first, message=message)
         store.clear_failure(hack.id, step.id)
 
     versions = {step.id: r.version for step, r in zip(hack.chain, results)}
@@ -83,7 +84,7 @@ def check_hack(hack: Hack, settings: Settings, store: Store, client: httpx.Clien
             hack.id, versions, status="blocked", message=str(exc), page_url=page_url
         )
         return CheckOutcome("blocked", pending, created, str(exc))
-    except (SourceError, PatchError, OSError) as exc:
+    except Exception as exc:
         log.exception("staging %s failed", hack.id)
         first = store.record_failure(hack.id, STAGE_STEP, f"couldn't build the update: {exc}")
         return CheckOutcome("failed", created=first, message=f"couldn't build the update: {exc}")

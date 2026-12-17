@@ -76,3 +76,31 @@ def test_install_missing_staged_file_fails_cleanly(settings, store):
     result = install(pending, hack, settings, store, now=time.time())
     assert not result.ok
     assert (gba / "Pokémon Monomyth.gba").exists()
+
+
+def test_install_when_save_folder_is_the_rom_folder(settings, store):
+    from hackwatch.config import SaveDir
+
+    hack, pending, gba, _ = setup_install(settings, store)
+    hack.saves.append(SaveDir(gba, True))
+    (gba / "Pokémon Monomyth.sav").write_bytes(b"save beside rom")
+    then = time.time() - 3600
+    os.utime(gba / "Pokémon Monomyth.sav", (then, then))
+    result = install(pending, hack, settings, store, now=time.time())
+    assert result.ok, result.message
+    assert sorted(p.name for p in gba.iterdir()) == [
+        "Pokémon Monomyth (v1.1).gba",
+        "Pokémon Monomyth (v1.1).sav",
+    ]
+    backups = sorted(p.name for p in (settings.data_dir / "save-backups").rglob("*") if p.is_file())
+    assert "Pokémon Monomyth.gba" not in backups
+
+
+def test_install_same_name_keeps_saves(settings, store):
+    hack, pending, gba, mgba = setup_install(settings, store, old="Pokémon Monomyth (v1.1).gba")
+    result = install(pending, hack, settings, store, now=time.time())
+    assert result.ok, result.message
+    assert (gba / "Pokémon Monomyth (v1.1).gba").read_bytes() == b"new rom"
+    assert (mgba / "Pokémon Monomyth (v1.1).srm").read_bytes() == b"my save"
+    archived = settings.data_dir / "archive" / "monomyth" / "Pokémon Monomyth (v1.1).gba"
+    assert archived.read_bytes() == b"old rom"

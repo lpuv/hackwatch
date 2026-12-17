@@ -131,3 +131,27 @@ def test_pushover_failure_does_not_raise():
         "t", "u", httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
     )
     notifier.send("Title", "Body")
+
+
+def test_install_exception_returns_to_ready(settings, store):
+    def explode(*args, **kwargs):
+        raise OSError("permission denied")
+
+    client, pending, _ = app_for(settings, store, explode)
+    response = client.post(f"/u/{pending.token}/apply")
+    assert response.status_code == 200
+    assert "permission denied" in response.text
+    assert store.get_pending(pending.token).status == "ready"
+
+
+def test_startup_reconcile_resets_applying(settings, store):
+    from hackwatch.installer import reconcile
+
+    _, pending, _ = app_for(settings, store, ok_install)
+    store.claim_for_apply(pending.token)
+    tmp = settings.roms_dir / "gba" / ".syncthing.hackwatch-dead.tmp"
+    tmp.parent.mkdir(parents=True)
+    tmp.write_bytes(b"partial")
+    reconcile(store, settings)
+    assert store.get_pending(pending.token).status == "ready"
+    assert not tmp.exists()

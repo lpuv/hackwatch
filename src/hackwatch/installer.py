@@ -80,7 +80,14 @@ def install(
     new_name = rom_name(hack, version)
     new_path = folder / new_name
 
-    saves = find_save_files(old_stem, hack.saves) if old_stem else []
+    # a save dir may be the rom folder itself (nds .sav beside the rom): never treat roms as saves
+    rom_names = {unicodedata.normalize("NFC", n) for n in (old_name, new_name) if n}
+    saves = [
+        p
+        for p in (find_save_files(old_stem, hack.saves) if old_stem else [])
+        if unicodedata.normalize("NFC", p.name) not in rom_names
+        and not (old_path is not None and p == old_path)
+    ]
     if recently_played(saves + find_recent_files(hack.saves), settings.guard_minutes, now):
         return InstallResult(False, PLAYING)
 
@@ -95,10 +102,15 @@ def install(
         if old_path is not None:
             archived = settings.data_dir / "archive" / hack.id / old_path.name
             archived.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(old_path, archived)
+            if old_path.name == new_name:
+                # same file name: keep a copy, the new rom replaces it in place
+                shutil.copy2(old_path, archived)
+                archived = None
+            else:
+                shutil.move(old_path, archived)
         created_new = not new_path.exists()
         _copy_synced(staged, new_path)
-        if old_stem:
+        if old_stem and unicodedata.normalize("NFC", old_stem) != Path(new_name).stem:
             renames = plan_renames(saves, old_stem, Path(new_name).stem, hack.saves)
             apply_renames(renames)
     except Exception as exc:
@@ -113,3 +125,17 @@ def install(
     store.set_installed(hack.id, pending.versions, new_name)
     shutil.rmtree(staged.parent, ignore_errors=True)
     return InstallResult(True, f"{hack.title} v{version} installed.", new_name)
+
+
+def reconcile(store: Store, settings: Settings) -> None:
+    """At startup: an install interrupted by a crash goes back to ready, temp files are removed."""
+    for pending in store.open_pendings():
+        if pending.status == "applying":
+            store.set_status(
+                pending.token,
+                "ready",
+                "The last install was interrupted. Check the library, then retry.",
+            )
+    if settings.roms_dir.is_dir():
+        for tmp in settings.roms_dir.glob("*/.syncthing.hackwatch-*.tmp"):
+            tmp.unlink(missing_ok=True)

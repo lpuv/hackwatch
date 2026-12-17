@@ -57,7 +57,10 @@ def run_checks(
                 store.mark_notified(pending.token, now)
         except Exception:
             log.exception("checking %s failed", hack.id)
-    _renotify(config, store, notifier, now)
+    try:
+        _renotify(config, store, notifier, now)
+    except Exception:
+        log.exception("re-notify failed")
 
 
 def _renotify(config: Config, store: Store, notifier, now: float) -> None:
@@ -110,7 +113,10 @@ def start_background(target: Callable[[], None], name: str) -> threading.Thread:
 
 def check_forever(config: Config, store: Store, client: httpx.Client, notifier) -> None:
     while True:
-        run_checks(config, store, client, notifier)
+        try:
+            run_checks(config, store, client, notifier)
+        except Exception:
+            log.exception("check run failed")
         time.sleep(config.settings.check_interval_hours * 3600)
 
 

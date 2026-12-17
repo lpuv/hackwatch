@@ -96,3 +96,25 @@ def test_notify_mode_stages_nothing(settings, store, web):
     assert outcome.kind == "notify"
     assert outcome.pending.page_url == "https://t/p"
     assert outcome.pending.staged_path is None
+
+
+def test_non_json_release_page_is_a_recorded_failure(settings, store, web):
+    from hackwatch.config import SourceSpec, Step
+
+    step = Step("xy", "x.zcci", SourceSpec("github_release", {"repo": "o/r"}), "legacy_patcher")
+    web.page("https://api.github.com/repos/o/r/releases/latest", "<html>captive portal</html>")
+    hack = make_hack(settings, [step], id="xy")
+    outcome = check_hack(hack, settings, store, web.client())
+    assert outcome.kind == "failed" and outcome.created
+    assert [f["hack_id"] for f in store.failures()] == ["xy"]
+
+
+def test_unexpected_staging_error_is_a_recorded_failure(settings, store, web, monkeypatch):
+    hack, _ = two_step(settings, web)
+
+    def boom(*args):
+        raise ValueError("weird")
+
+    monkeypatch.setattr("hackwatch.stager.apply_patch", boom)
+    outcome = check_hack(hack, settings, store, web.client())
+    assert outcome.kind == "failed" and "weird" in outcome.message

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +45,9 @@ def apply_patch(kind: str, source: Path, patch: Path, out: Path) -> None:
                 )
             case _:
                 raise PatchError(f"unknown patch kind {kind!r}")
+    except (IndexError, struct.error, ValueError) as exc:
+        out.unlink(missing_ok=True)
+        raise PatchError(f"the {kind} patch is damaged or truncated") from exc
     except BaseException:
         out.unlink(missing_ok=True)
         raise

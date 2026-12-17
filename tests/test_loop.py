@@ -155,3 +155,15 @@ def test_no_romm_config_skips(settings):
         settings, FakeSync([100.0]), notifier, None, hack, pending, result, sleep=lambda s: None
     )
     assert len(notifier.sent) == 1
+
+
+def test_renotify_error_does_not_escape(settings, store, web):
+    class Exploding(FakeNotifier):
+        def send(self, *args, **kwargs):
+            raise RuntimeError("pushover misconfigured")
+
+    config = Config(settings, [new_release(settings, web)])
+    run_checks(config, store, web.client(), Exploding())
+    pending = store.open_pendings()[0]
+    store.mark_notified(pending.token, 0.0)
+    run_checks(config, store, web.client(), Exploding(), now=10**9)

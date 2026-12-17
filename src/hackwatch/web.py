@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import shutil
 import time
@@ -18,6 +19,8 @@ from hackwatch.installer import install as default_install
 from hackwatch.patching import PatchError
 from hackwatch.store import Pending, Store
 from hackwatch.upload import MAX_UPLOAD, stage_upload, upload_dir
+
+log = logging.getLogger(__name__)
 
 # release-note lines worth a second look before updating
 SAVE_WARNING = re.compile(r"(?i)\bsaves?\b|\.sav\b|new game|incompatib")
@@ -114,7 +117,11 @@ def create_app(
         pending, hack = lookup(token)
         if not store.claim_for_apply(token):
             return page(request, pending, hack, "Already updating or done.", status=409)
-        result = install(pending, hack, config.settings, store, clock())
+        try:
+            result = install(pending, hack, config.settings, store, clock())
+        except Exception as exc:
+            log.exception("install of %s crashed", hack.id)
+            result = InstallResult(False, f"Update failed: {exc}")
         if not result.ok:
             store.set_status(token, "ready", result.message)
             return page(request, store.get_pending(token), hack, result.message)

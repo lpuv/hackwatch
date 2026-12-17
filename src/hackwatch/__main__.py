@@ -9,6 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from hackwatch.config import load_config
+from hackwatch.installer import reconcile
 from hackwatch.loop import check_forever, finish_install, start_background
 from hackwatch.notify import Notifier
 from hackwatch.romm import RomM
@@ -29,6 +30,7 @@ def main() -> None:
     config = load_config(args.config)
     settings = config.settings
     store = Store(settings.data_dir / "state" / "hackwatch.sqlite")
+    reconcile(store, settings)
     for hack in config.hacks:
         store.seed(hack.id, hack.installed_versions, hack.installed_file)
 

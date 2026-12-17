@@ -47,7 +47,7 @@ def _metadata(items: dict[str, str]) -> bytes:
     for name, value in items.items():
         data = value.encode()
         out += struct.pack("<BBH", 1, len(name), len(data)) + name.encode() + data
-    out += b"\x00"
+    out += bytes(4)  # END item: a full zeroed item header
     return bytes(out.ljust(-(-len(out) // 0x10) * 0x10, b"\x00"))
 
 
