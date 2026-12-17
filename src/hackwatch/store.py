@@ -116,6 +116,14 @@ class Store:
             row = self._db.execute("select * from pending where token=?", (token,)).fetchone()
         return self._row(row), True
 
+    def find_open(self, hack_id: str, versions: dict[str, str]) -> Pending | None:
+        marks = ",".join("?" * len(OPEN))
+        row = self._exec(
+            f"select * from pending where hack_id=? and versions=? and status in ({marks})",
+            (hack_id, _key(versions), *OPEN),
+        ).fetchone()
+        return self._row(row) if row else None
+
     def get_pending(self, token: str) -> Pending | None:
         row = self._exec("select * from pending where token=?", (token,)).fetchone()
         return self._row(row) if row else None
