@@ -1,0 +1,9 @@
+.venv/
+result
+__pycache__/
+.pytest_cache/
+.superpowers/
+.env
+# site-specific: design notes and real config never leave this machine
+docs/superpowers/
+deploy/
