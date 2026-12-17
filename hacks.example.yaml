@@ -15,22 +15,23 @@ settings:
     device: YOUR-HANDHELD-DEVICE-ID
 
 hacks:
-  - id: xy-legacy
-    title: Pokémon X Legacy
+  - id: y-legacy
+    title: Pokémon Y Legacy
     platform: 3ds
-    ext: 3ds
+    ext: zcci
     mode: auto
+    installed_file: Pokemon_Y_Legacy.3ds
     chain:
       - id: legacy
         kind: legacy_patcher
-        base: Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).zcci
+        base: Pokemon Y (USA) (En,Ja,Fr,De,Es,It,Ko).3ds
         source:
           type: github_release
           repo: cRz-Shadows/Pokemon_XY_Legacy
-          asset: X_Legacy_V.*_patches\.zip
+          asset: Y_Legacy_V.*_patches\.zip
     saves:
-      # patched build runs under its own title id 000400000E4C3100
-      - path: /data/saves/azahar/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/0e4c3100/data
+      # patched build runs under its own title id 000400000E4C3200
+      - path: /data/saves/azahar/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/0e4c3200/data
         rename: false
 
   - id: bb2-definitive
@@ -61,6 +62,8 @@ hacks:
           sha256: patchSha:\s*'([0-9a-f]{64})'
           source_crc32: sourceCrc:\s*0x([0-9a-f]{8})
           target_crc32: targetCrc:\s*0x([0-9a-f]{8})
+          notes_url: https://raw.githubusercontent.com/rep0mancer/boundless-black-2-graf-keks-definitive-edition/main/index.html
+          notes: (?s)What’s new</h2>(.*?)<ul id="learnset-updates"
     saves:
       - path: /data/saves/melonds
       - path: /data/roms/nds

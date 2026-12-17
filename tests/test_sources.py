@@ -153,3 +153,42 @@ def test_example_config_regexes_match_live_pages(monkeypatch, hack_id, fixture, 
     )
     assert result.version == version
     assert result.patch_url == patch_url
+
+
+def test_notes_from_separate_page_as_text():
+    spec = SourceSpec(
+        "web_regex",
+        {
+            "url": RAW + "patch-worker.js",
+            "version": r"definitive-v([\d.]+)\.bps",
+            "notes_url": RAW + "index.html",
+            "notes": r"(?s)What’s new</h2>(.*?)<ul",
+        },
+    )
+    page = (
+        "<h2>What’s new</h2><p><strong>Community patch v1.1.0.5</strong> · 13 Dec</p>"
+        "<p><strong>Battle freeze fixed</strong> &amp; more</p>\n  <ul><li>x</li></ul>"
+    )
+    client = client_for(
+        {
+            RAW + "patch-worker.js": httpx.Response(200, text=PATCH_WORKER),
+            RAW + "index.html": httpx.Response(200, text=page),
+        }
+    )
+    result = check_source(spec, client)
+    assert result.notes == "Community patch v1.1.0.5 · 13 Dec\nBattle freeze fixed & more"
+
+
+def test_unreachable_notes_page_still_gives_version():
+    spec = SourceSpec(
+        "web_regex",
+        {
+            "url": RAW + "patch-worker.js",
+            "version": r"definitive-v([\d.]+)\.bps",
+            "notes_url": RAW + "gone.html",
+            "notes": "(.*)",
+        },
+    )
+    client = client_for({RAW + "patch-worker.js": httpx.Response(200, text=PATCH_WORKER)})
+    result = check_source(spec, client)
+    assert result.version == "1.1.0.5" and result.notes == ""

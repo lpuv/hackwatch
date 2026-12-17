@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -55,6 +56,27 @@ def _match(pattern: str | None, text: str) -> str | None:
     return found.group(1) if found else None
 
 
+def html_to_text(fragment: str) -> str:
+    """Rough plain text from an html snippet: one line per paragraph or list item."""
+    text = re.sub(r"(?i)<br\s*/?>|</(p|li|h[1-6]|div|tr)>", "\n", fragment)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    lines = (re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _notes(params: dict[str, str], text: str, client: httpx.Client) -> str:
+    pattern = params.get("notes")
+    if not pattern:
+        return ""
+    if params.get("notes_url"):
+        try:
+            text = _get(client, params["notes_url"]).text
+        except SourceError:
+            return ""  # notes are a nice-to-have; the version check still counts
+    found = _match(pattern, text) or ""
+    return html_to_text(found) if "<" in found or "&" in found else found.strip()
+
+
 def _crc(value: str | None) -> str | None:
     return value.upper() if value else None
 
@@ -78,7 +100,7 @@ def _web_regex(params: dict[str, str], client: httpx.Client) -> SourceResult:
         source_crc32=_crc(_match(params.get("source_crc32"), text)),
         target_crc32=_crc(_match(params.get("target_crc32"), text)),
         page_url=params.get("page", url),
-        notes=_match(params.get("notes"), text) or "",
+        notes=_notes(params, text, client),
     )
 
 

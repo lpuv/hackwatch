@@ -36,9 +36,11 @@ InstallFn = Callable[[Pending, Hack, object, Store, float], InstallResult]
 AfterInstall = Callable[[Hack, Pending, InstallResult], None]
 
 
-def _version_text(versions: dict[str, str], hack: Hack) -> str:
+def _version_text(versions: dict[str, str], hack: Hack, installed_file: str | None = None) -> str:
     last = versions.get(hack.chain[-1].id)
-    return f"v{last}" if last else "not installed"
+    if last:
+        return f"v{last}"
+    return "your current copy" if installed_file else "not installed"
 
 
 def create_app(
@@ -74,7 +76,11 @@ def create_app(
         context = {
             "pending": pending,
             "title": hack.title,
-            "old": _version_text(store.installed_versions(hack.id), hack),
+            "old": _version_text(
+                store.installed_versions(hack.id),
+                hack,
+                store.installed_file(hack.id) or hack.installed_file,
+            ),
             "new": _version_text(pending.versions, hack),
             "notes": notes,
             "message": message or pending.message,
@@ -93,7 +99,11 @@ def create_app(
                 {
                     "pending": pending,
                     "title": hack.title,
-                    "old": _version_text(store.installed_versions(hack.id), hack),
+                    "old": _version_text(
+                        store.installed_versions(hack.id),
+                        hack,
+                        store.installed_file(hack.id) or hack.installed_file,
+                    ),
                     "new": _version_text(pending.versions, hack),
                     "label": LABELS.get(pending.status, pending.status),
                 }

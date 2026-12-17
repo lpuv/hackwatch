@@ -167,3 +167,15 @@ def test_renotify_error_does_not_escape(settings, store, web):
     pending = store.open_pendings()[0]
     store.mark_notified(pending.token, 0.0)
     run_checks(config, store, web.client(), Exploding(), now=10**9)
+
+
+def test_notification_includes_release_notes(settings, store, web):
+    hack = new_release(settings, web)
+    hack.chain[0].source.params["notes"] = r"notes: (.*)"
+    page = "https://hack.test/monomyth/page"
+    web.pages[page] = __import__("httpx").Response(
+        200, text=web.pages[page].text + " notes: Fixed the ferry softlock"
+    )
+    notifier = FakeNotifier()
+    run_checks(Config(settings, [hack]), store, web.client(), notifier)
+    assert "Fixed the ferry softlock" in notifier.sent[0]["message"]

@@ -155,3 +155,22 @@ def test_startup_reconcile_resets_applying(settings, store):
     reconcile(store, settings)
     assert store.get_pending(pending.token).status == "ready"
     assert not tmp.exists()
+
+
+def test_unknown_installed_version_is_not_not_installed(settings, store):
+    hack = make_hack(settings, [bps_step("monomyth")], installed_file="Pokémon Monomyth.gba")
+    store.seed(hack.id, {}, "Pokémon Monomyth.gba")
+    store.upsert_pending(hack.id, {"monomyth": "1.2"}, status="ready", staged_path="/x")
+    client = TestClient(create_app(Config(settings, [hack]), store, notifier=FakeNotifier()))
+    page = client.get("/").text
+    assert "not installed" not in page
+    assert "current copy" in page
+
+
+def test_nothing_installed_says_so(settings, store):
+    hack = make_hack(settings, [bps_step("monomyth")])
+    pending, _ = store.upsert_pending(
+        hack.id, {"monomyth": "1.2"}, status="ready", staged_path="/x"
+    )
+    client = TestClient(create_app(Config(settings, [hack]), store, notifier=FakeNotifier()))
+    assert "not installed" in client.get(f"/u/{pending.token}").text

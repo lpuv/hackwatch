@@ -19,6 +19,16 @@ SYNC_POLL_SECONDS = 60
 SYNC_GIVE_UP_SECONDS = 6 * 3600
 
 
+NOTES_IN_NOTIFICATION = 400
+
+
+def _body(lead: str, notes: str) -> str:
+    notes = notes.strip()
+    if len(notes) > NOTES_IN_NOTIFICATION:
+        notes = notes[:NOTES_IN_NOTIFICATION].rsplit(" ", 1)[0] + "…"
+    return f"{notes}\n\n{lead}" if notes else lead
+
+
 def _versions(hack: Hack, versions: dict[str, str]) -> str | None:
     return versions.get(hack.chain[-1].id)
 
@@ -41,16 +51,18 @@ def run_checks(
                 if outcome.kind == "new":
                     notifier.send(
                         f"{hack.title} {arrow} is ready",
-                        "Tap to review and install.",
+                        _body("Tap to review and install.", pending.notes),
                         url=f"{base_url}/u/{pending.token}",
                         url_title="Review update",
                     )
                 elif outcome.kind == "notify":
                     notifier.send(
                         f"{hack.title} v{new} is out",
-                        "This one needs a manual download.",
-                        url=pending.page_url or f"{base_url}/u/{pending.token}",
-                        url_title="Open download page",
+                        _body(
+                            "Download the patch and upload it on the update page.", pending.notes
+                        ),
+                        url=f"{base_url}/u/{pending.token}",
+                        url_title="Open update page",
                     )
                 elif outcome.kind == "blocked":
                     notifier.send(f"{hack.title}: {outcome.message}", "Nothing to do yet.")
