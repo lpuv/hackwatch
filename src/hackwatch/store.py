@@ -144,6 +144,12 @@ class Store:
     def set_status(self, token: str, status: str, message: str = "") -> None:
         self._exec("update pending set status=?, message=? where token=?", (status, message, token))
 
+    def set_staged(self, token: str, staged_path: str) -> None:
+        self._exec(
+            "update pending set staged_path=?, status='ready', message='' where token=?",
+            (staged_path, token),
+        )
+
     def mark_notified(self, token: str, when: float) -> None:
         self._exec("update pending set notified_at=? where token=?", (when, token))
 

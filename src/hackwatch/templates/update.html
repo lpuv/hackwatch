@@ -12,9 +12,23 @@
   <form method="post" action="/u/{{ pending.token }}/skip"><button>Skip this version</button></form>
 </div>
 {% elif pending.status == "notify" %}
-<p class="muted">This hack can't be patched automatically. Download it yourself, then mark it installed.</p>
+<p class="muted">This hack can't be downloaded automatically. Grab the patch from its page, then upload it here
+and I'll do the rest. Or install it yourself and mark it installed.</p>
+{% if choices %}
+<form method="post" action="/u/{{ pending.token }}/upload" class="card">
+  {% for name in choices %}
+  <label style="display:block;margin:.5rem 0"><input type="radio" name="choice" value="{{ name }}" required> {{ name }}</label>
+  {% endfor %}
+  <div class="buttons"><button class="primary">Use this patch</button></div>
+</form>
+{% else %}
+<form method="post" action="/u/{{ pending.token }}/upload" enctype="multipart/form-data" class="card">
+  <input type="file" name="patch" accept=".zip,.bps,.ups,.ips,.xdelta,.vcdiff" required>
+  <div class="buttons"><button class="primary">Upload patch</button></div>
+</form>
+{% endif %}
 <div class="buttons">
-  {% if pending.page_url %}<a class="button primary" href="{{ pending.page_url }}">Open download page</a>{% endif %}
+  {% if pending.page_url %}<a class="button" href="{{ pending.page_url }}">Open download page</a>{% endif %}
   <form method="post" action="/u/{{ pending.token }}/installed"><button>Mark as installed</button></form>
   <form method="post" action="/u/{{ pending.token }}/skip"><button>Skip this version</button></form>
 </div>

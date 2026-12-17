@@ -94,6 +94,7 @@ hacks:
     installed_versions: {odyssey: 4.1.1}
     chain:
       - id: odyssey
+        base: Pokemon - FireRed Version (USA).gba  # for patches you upload yourself
         source:
           type: web_regex
           url: https://www.pokecommunity.com/threads/488536/
@@ -109,6 +110,7 @@ hacks:
     installed_versions: {unbound: 2.1.1.1}
     chain:
       - id: unbound
+        base: Pokemon - FireRed Version (USA).gba  # for patches you upload yourself
         source:
           type: web_regex
           url: https://www.pokecommunity.com/threads/382178/

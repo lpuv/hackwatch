@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import re
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from hackwatch.config import Config, Hack
 from hackwatch.installer import InstallResult
 from hackwatch.installer import install as default_install
+from hackwatch.patching import PatchError
 from hackwatch.store import Pending, Store
+from hackwatch.upload import MAX_UPLOAD, stage_upload, upload_dir
 
 # release-note lines worth a second look before updating
 SAVE_WARNING = re.compile(r"(?i)\bsaves?\b|\.sav\b|new game|incompatib")
@@ -53,7 +56,14 @@ def create_app(
             raise HTTPException(404, "No such update")
         return pending, hacks[pending.hack_id]
 
-    def page(request: Request, pending: Pending, hack: Hack, message: str = "", status: int = 200):
+    def page(
+        request: Request,
+        pending: Pending,
+        hack: Hack,
+        message: str = "",
+        status: int = 200,
+        choices: list[str] | None = None,
+    ):
         notes = [
             {"text": line, "warn": bool(SAVE_WARNING.search(line))}
             for line in pending.notes.splitlines()
@@ -65,6 +75,7 @@ def create_app(
             "new": _version_text(pending.versions, hack),
             "notes": notes,
             "message": message or pending.message,
+            "choices": choices or [],
         }
         return templates.TemplateResponse(request, "update.html", context, status_code=status)
 
@@ -141,5 +152,55 @@ def create_app(
         )
         store.set_status(token, "done")
         return page(request, store.get_pending(token), hack, "Marked as installed.")
+
+    @app.post("/u/{token}/upload", response_class=HTMLResponse)
+    def upload(
+        request: Request,
+        token: str,
+        patch: UploadFile | None = None,
+        choice: str | None = Form(None),
+    ):
+        pending, hack = lookup(token)
+        if pending.status != "notify":
+            return page(
+                request, pending, hack, "Uploads are only for hacks you download yourself.", 409
+            )
+        work = upload_dir(config.settings, hack, token)
+        saved = work / "upload.bin"
+        name_file = work / "upload.name"
+        if patch is not None and patch.filename:
+            shutil.rmtree(work, ignore_errors=True)
+            work.mkdir(parents=True)
+            size = 0
+            with open(saved, "wb") as f:
+                while chunk := patch.file.read(1 << 20):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD:
+                        shutil.rmtree(work, ignore_errors=True)
+                        return page(
+                            request, pending, hack, "That file is too big for a patch.", 413
+                        )
+                    f.write(chunk)
+            name_file.write_text(patch.filename, encoding="utf-8")
+        elif not saved.is_file():
+            return page(request, pending, hack, "Pick a patch file first.", 400)
+        try:
+            result = stage_upload(
+                hack, config.settings, work, saved, name_file.read_text(encoding="utf-8"), choice
+            )
+        except PatchError as exc:
+            return page(request, pending, hack, f"That patch didn't work: {exc}")
+        if isinstance(result, list):
+            return page(
+                request, pending, hack, "This zip has several patches. Which one?", choices=result
+            )
+        saved.unlink(missing_ok=True)
+        store.set_staged(token, str(result))
+        return page(
+            request,
+            store.get_pending(token),
+            hack,
+            "Patched and ready. Tap Update when you're not playing.",
+        )
 
     return app
