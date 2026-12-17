@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}hackwatch{% endblock %}</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font-size: 1.15rem; line-height: 1.5; }
+  a { color: inherit; }
+  .card { border: 1px solid #8884; border-radius: .75rem; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .versions { font-size: 1.6rem; font-weight: 600; }
+  .muted { opacity: .7; }
+  .message { padding: .75rem 1rem; border-radius: .5rem; background: #8882; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+  .buttons form { margin: 0; }
+  button, .button { font: inherit; font-weight: 600; padding: .9rem 1.6rem; border-radius: .6rem;
+    border: 1px solid #8886; background: #8881; cursor: pointer; text-decoration: none; display: inline-block; }
+  .primary { background: #2563eb; color: white; border-color: #2563eb; }
+  pre { white-space: pre-wrap; font: inherit; }
+  mark { padding: 0 .2rem; border-radius: .2rem; }
+</style>
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>
