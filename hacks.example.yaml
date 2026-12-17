@@ -69,14 +69,18 @@ hacks:
     title: Pokémon Monomyth
     platform: gba
     ext: gba
-    mode: notify
+    mode: auto
     installed_file: Pokémon Monomyth.gba
     chain:
       - id: monomyth
+        kind: bps
+        base: Pokemon - Emerald Version (USA, Europe).gba
         source:
           type: web_regex
           url: https://monomyth.jp/download
-          version: '[Vv]ersion\s*([\d.]+)'
+          version: name:\s*"Pokémon Monomyth \(Version ([\d.]+)\)"
+          patch: patchFile:\s*"([^"]+\.bps)"
+          notes: description:\s*"([^"]*)"
     saves: &mgba
       - path: /data/saves/retroarch/saves/mGBA
       - path: /data/saves/retroarch/states/mGBA
@@ -93,7 +97,7 @@ hacks:
         source:
           type: web_regex
           url: https://www.pokecommunity.com/threads/488536/
-          version: <title>[^<]*?[Vv]([\d.]+)
+          version: thread_title':'[^']*?[Vv]([\d.]+)
     saves: *mgba
 
   - id: unbound
@@ -108,5 +112,5 @@ hacks:
         source:
           type: web_regex
           url: https://www.pokecommunity.com/threads/382178/
-          version: <title>[^<]*?[Vv]([\d.]+)
+          version: Downloads\\nUnbound ([\d.]+)
     saves: *mgba

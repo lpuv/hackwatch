@@ -1,0 +1,15 @@
+# every host-specific value comes from .env next to this file (see README)
+services:
+  hackwatch:
+    build: .
+    container_name: hackwatch
+    network_mode: host
+    user: "${PUID}:${PGID}"
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "-m", "hackwatch", "--config", "${DATA_DIR}/hacks.yaml"]
+    volumes:
+      - ${ROMS_DIR}:${ROMS_DIR}
+      - ${SAVES_DIR}:${SAVES_DIR}
+      - ${DATA_DIR}:${DATA_DIR}
+      - ${SYNCTHING_CONFIG}:/syncthing/config.xml:ro

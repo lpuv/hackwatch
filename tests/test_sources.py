@@ -122,3 +122,34 @@ def test_download_ok(tmp_path):
     sha = hashlib.sha256(b"patch bytes").hexdigest()
     path = download(RAW + "p.bps", tmp_path / "p.bps", client, expect_sha256=sha)
     assert path.read_bytes() == b"patch bytes"
+
+
+FIXTURES = __import__("pathlib").Path(__file__).parent / "fixtures"
+
+
+@pytest.mark.parametrize(
+    ("hack_id", "fixture", "version", "patch_url"),
+    [
+        (
+            "monomyth",
+            "monomyth-download.html",
+            "1.2",
+            "https://cdn.monomyth.jp/patches/monomyth_v1_2.bps",
+        ),
+        ("odyssey", "odyssey-thread.html", "4.1.1", None),
+        ("unbound", "unbound-thread.html", "2.1.1.1", None),
+    ],
+)
+def test_example_config_regexes_match_live_pages(monkeypatch, hack_id, fixture, version, patch_url):
+    from hackwatch.config import load_config
+
+    monkeypatch.setenv("PUSHOVER_TOKEN", "t")
+    monkeypatch.setenv("PUSHOVER_USER", "u")
+    config = load_config(FIXTURES.parent.parent / "hacks.example.yaml")
+    step = next(h for h in config.hacks if h.id == hack_id).chain[0]
+    page = (FIXTURES / fixture).read_text(encoding="utf-8")
+    result = check_source(
+        step.source, client_for({step.source.params["url"]: httpx.Response(200, text=page)})
+    )
+    assert result.version == version
+    assert result.patch_url == patch_url
