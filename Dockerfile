@@ -25,6 +25,7 @@ CMD ["python", "-m", "hackwatch", "--config", "/data/hackwatch/hacks.yaml"]
 # docker build --target test . runs the suite inside the real image (xdelta3 included)
 FROM app AS test
 COPY tests ./tests
+COPY hacks.example.yaml ./
 RUN pip install --no-cache-dir pytest && python -m pytest -q -p no:cacheprovider
 
 FROM app
