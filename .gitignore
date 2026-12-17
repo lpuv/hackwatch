@@ -7,3 +7,4 @@ __pycache__/
 # site-specific: design notes and real config never leave this machine
 docs/superpowers/
 deploy/
+compose.override.yaml
