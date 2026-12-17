@@ -66,11 +66,13 @@ def check_hack(hack: Hack, settings: Settings, store: Store, client: httpx.Clien
     ):
         return CheckOutcome("none")
 
+    notes, page_url = _notes(hack, results), results[-1].page_url
     existing = store.find_open(hack.id, versions)
     if existing and (existing.status != "ready" or Path(existing.staged_path or "").is_file()):
+        if notes and notes != existing.notes:
+            store.set_notes(existing.token, notes)
         return CheckOutcome(_kind(existing.status), existing, False, existing.message)
 
-    notes, page_url = _notes(hack, results), results[-1].page_url
     if hack.mode == "notify":
         pending, created = store.upsert_pending(
             hack.id, versions, status="notify", notes=notes, page_url=page_url

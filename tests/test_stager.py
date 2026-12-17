@@ -118,3 +118,13 @@ def test_unexpected_staging_error_is_a_recorded_failure(settings, store, web, mo
     monkeypatch.setattr("hackwatch.stager.apply_patch", boom)
     outcome = check_hack(hack, settings, store, web.client())
     assert outcome.kind == "failed" and "weird" in outcome.message
+
+
+def test_existing_pending_picks_up_new_notes(settings, store, web):
+    hack, _ = two_step(settings, web)
+    first = check_hack(hack, settings, store, web.client())
+    assert first.pending.notes == ""
+    hack.chain[1].source.params["notes"] = r"(version [\d.]+)"
+    again = check_hack(hack, settings, store, web.client())
+    assert not again.created
+    assert store.get_pending(first.pending.token).notes == "version 1.1.0.5"
