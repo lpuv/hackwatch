@@ -112,3 +112,25 @@ def check_forever(config: Config, store: Store, client: httpx.Client, notifier) 
     while True:
         run_checks(config, store, client, notifier)
         time.sleep(config.settings.check_interval_hours * 3600)
+
+
+def finish_install(
+    settings: Settings,
+    syncthing,
+    notifier,
+    romm,
+    hack: Hack,
+    pending,
+    result,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """After an approved install: tell RomM (if configured), then wait for the sync."""
+    version = pending.versions[hack.chain[-1].id]
+    if romm is not None and result.new_file:
+        from hackwatch.checksums import file_digests
+
+        path = settings.roms_dir / hack.platform / result.new_file
+        romm.record_install(
+            hack.platform, file_digests(path).sha1, hack.title, version, pending.notes, sleep=sleep
+        )
+    watch_sync(settings, syncthing, notifier, f"{hack.title} v{version}", sleep=sleep)

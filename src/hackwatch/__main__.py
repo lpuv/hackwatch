@@ -9,8 +9,9 @@ from pathlib import Path
 import uvicorn
 
 from hackwatch.config import load_config
-from hackwatch.loop import check_forever, start_background, watch_sync
+from hackwatch.loop import check_forever, finish_install, start_background
 from hackwatch.notify import Notifier
+from hackwatch.romm import RomM
 from hackwatch.sources import make_client
 from hackwatch.store import Store
 from hackwatch.syncthing import Syncthing
@@ -35,14 +36,17 @@ def main() -> None:
     notifier = Notifier(settings.pushover_token, settings.pushover_user, client)
     syncthing = Syncthing(settings.syncthing_url, settings.syncthing_config, client)
 
+    romm = (
+        RomM(settings.romm_url, settings.romm_token, client)
+        if settings.romm_url and settings.romm_token
+        else None
+    )
+
     def after_install(hack, pending, result):
-        version = pending.versions[hack.chain[-1].id]
-        label = f"{hack.title} v{version}"
-
-        def work():
-            watch_sync(settings, syncthing, notifier, label)
-
-        start_background(work, f"sync-{hack.id}")
+        start_background(
+            lambda: finish_install(settings, syncthing, notifier, romm, hack, pending, result),
+            f"finish-{hack.id}",
+        )
 
     start_background(lambda: check_forever(config, store, client, notifier), "checks")
     app = create_app(config, store, notifier, after_install=after_install)

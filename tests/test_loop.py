@@ -109,3 +109,49 @@ def test_watch_sync_gives_up(settings):
         clock=lambda: next(clock),
     )
     assert "still syncing" in notifier.sent[0]["title"]
+
+
+def _installed(settings):
+    from hackwatch.installer import InstallResult
+    from hackwatch.store import Pending
+
+    gba = settings.roms_dir / "gba"
+    gba.mkdir(parents=True)
+    (gba / "Pokémon Monomyth (v1.1).gba").write_bytes(b"rom")
+    hack = make_hack(settings, [bps_step("monomyth")])
+    pending = Pending("tok", hack.id, {"monomyth": "1.1"}, None, "done", "notes", "", "", 0, None)
+    return hack, pending, InstallResult(True, "ok", "Pokémon Monomyth (v1.1).gba")
+
+
+class FakeRomM:
+    def __init__(self):
+        self.calls = []
+
+    def record_install(self, *args, **kwargs):
+        self.calls.append(args)
+
+
+def test_finish_install_tells_romm_then_watches_sync(settings):
+    from hackwatch.loop import finish_install
+
+    hack, pending, result = _installed(settings)
+    romm, notifier = FakeRomM(), FakeNotifier()
+    finish_install(
+        settings, FakeSync([100.0]), notifier, romm, hack, pending, result, sleep=lambda s: None
+    )
+    import hashlib
+
+    sha1 = hashlib.sha1(b"rom").hexdigest()
+    assert romm.calls == [("gba", sha1, "Pokémon Monomyth", "1.1", "notes")]
+    assert notifier.sent[0]["title"] == "Pokémon Monomyth v1.1 is ready on your handheld"
+
+
+def test_no_romm_config_skips(settings):
+    from hackwatch.loop import finish_install
+
+    hack, pending, result = _installed(settings)
+    notifier = FakeNotifier()
+    finish_install(
+        settings, FakeSync([100.0]), notifier, None, hack, pending, result, sleep=lambda s: None
+    )
+    assert len(notifier.sent) == 1
