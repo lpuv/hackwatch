@@ -1,0 +1,112 @@
+# copy to your data dir as hacks.yaml and adjust paths; secrets come from the environment
+# (PUSHOVER_TOKEN, PUSHOVER_USER, optional ROMM_URL, ROMM_TOKEN)
+settings:
+  data_dir: /data/hackwatch
+  roms_dir: /data/roms
+  base_url: http://hackwatch.local:8895
+  port: 8895
+  check_interval_hours: 6
+  guard_minutes: 15
+  renotify_hours: 24
+  syncthing:
+    url: http://127.0.0.1:8384
+    config: /syncthing/config.xml
+    folder: your-roms-folder-id
+    device: YOUR-HANDHELD-DEVICE-ID
+
+hacks:
+  - id: xy-legacy
+    title: Pokémon X Legacy
+    platform: 3ds
+    ext: 3ds
+    mode: auto
+    chain:
+      - id: legacy
+        kind: legacy_patcher
+        base: Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).zcci
+        source:
+          type: github_release
+          repo: cRz-Shadows/Pokemon_XY_Legacy
+          asset: X_Legacy_V.*_patches\.zip
+    saves:
+      # patched build runs under its own title id 000400000E4C3100
+      - path: /data/saves/azahar/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/0e4c3100/data
+        rename: false
+
+  - id: bb2-definitive
+    title: Pokemon Boundless Black 2 Definitive
+    platform: nds
+    ext: nds
+    mode: auto
+    installed_file: Pokemon Boundless Black 2.nds
+    chain:
+      - id: base
+        kind: xdelta
+        base: Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced).nds
+        source:
+          type: web_regex
+          url: https://raw.githubusercontent.com/magickappy/boundless-black-2/main/download/index.html
+          version: boundless-black-2-v([\d.]+)\.xdelta
+          patch: '"file":\s*"([^"]+)"'
+          patch_url: https://raw.githubusercontent.com/magickappy/boundless-black-2/main/download/{patch}
+          source_crc32: '"inputCrc32":\s*"([0-9a-fA-F]{8})"'
+      - id: definitive
+        kind: bps
+        source:
+          type: web_regex
+          url: https://raw.githubusercontent.com/rep0mancer/boundless-black-2-graf-keks-definitive-edition/main/patch-worker.js
+          version: definitive-v([\d.]+)\.bps
+          patch: assets/(definitive-v[\d.]+\.bps)
+          patch_url: https://raw.githubusercontent.com/rep0mancer/boundless-black-2-graf-keks-definitive-edition/main/assets/{patch}
+          sha256: patchSha:\s*'([0-9a-f]{64})'
+          source_crc32: sourceCrc:\s*0x([0-9a-f]{8})
+          target_crc32: targetCrc:\s*0x([0-9a-f]{8})
+    saves:
+      - path: /data/saves/melonds
+      - path: /data/roms/nds
+
+  - id: monomyth
+    title: Pokémon Monomyth
+    platform: gba
+    ext: gba
+    mode: notify
+    installed_file: Pokémon Monomyth.gba
+    chain:
+      - id: monomyth
+        source:
+          type: web_regex
+          url: https://monomyth.jp/download
+          version: '[Vv]ersion\s*([\d.]+)'
+    saves: &mgba
+      - path: /data/saves/retroarch/saves/mGBA
+      - path: /data/saves/retroarch/states/mGBA
+
+  - id: odyssey
+    title: Pokémon Odyssey (English)
+    platform: gba
+    ext: gba
+    mode: notify
+    installed_file: Pokémon Odyssey (English) (v4.1.1).gba
+    installed_versions: {odyssey: 4.1.1}
+    chain:
+      - id: odyssey
+        source:
+          type: web_regex
+          url: https://www.pokecommunity.com/threads/488536/
+          version: <title>[^<]*?[Vv]([\d.]+)
+    saves: *mgba
+
+  - id: unbound
+    title: Pokémon Unbound
+    platform: gba
+    ext: gba
+    mode: notify
+    installed_file: Pokémon Unbound (v2.1.1.1).gba
+    installed_versions: {unbound: 2.1.1.1}
+    chain:
+      - id: unbound
+        source:
+          type: web_regex
+          url: https://www.pokecommunity.com/threads/382178/
+          version: <title>[^<]*?[Vv]([\d.]+)
+    saves: *mgba
