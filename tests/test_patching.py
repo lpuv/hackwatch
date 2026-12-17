@@ -109,3 +109,24 @@ def test_legacy_prepare_inputs_unpacks_zip_and_z3ds(tmp_path):
     )
     assert (patch_dir / "_base_manifest.json").is_file()
     assert rom.read_bytes() == payload
+
+
+def test_z3ds_compress_roundtrip_and_seek_table(tmp_path):
+    from hackwatch.patching.z3ds import FRAME_SIZE, compress_z3ds
+
+    payload = (b"NCSD" * 64 + bytes(range(256))) * 3000  # a bit over 2 frames
+    rom = tmp_path / "game.3ds"
+    rom.write_bytes(bytes(0x100) + payload)
+    compress_z3ds(rom, tmp_path / "game.zcci")
+    data = (tmp_path / "game.zcci").read_bytes()
+    assert data[:8] == b"Z3DSNCSD"
+    header_size, meta_size = struct.unpack_from("<HI", data, 0x0A)
+    compressed, uncompressed = struct.unpack_from("<QQ", data, 0x10)
+    assert (header_size, meta_size % 0x10) == (0x20, 0)
+    assert compressed == len(data) - header_size - meta_size
+    assert uncompressed == rom.stat().st_size
+    frames, descriptor, magic = struct.unpack_from("<IBI", data, len(data) - 9)
+    assert magic == 0x8F92EAB1 and descriptor == 0
+    assert frames == -(-uncompressed // FRAME_SIZE)
+    decompress_z3ds(tmp_path / "game.zcci", tmp_path / "back.3ds")
+    assert (tmp_path / "back.3ds").read_bytes() == rom.read_bytes()
