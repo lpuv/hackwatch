@@ -1,0 +1,13 @@
+name: review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  review:
+    uses: lpuv/ci/.github/workflows/review.yml@main
+    secrets:
+      TALUSBOT_TOKEN: ${{ secrets.TALUSBOT_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
