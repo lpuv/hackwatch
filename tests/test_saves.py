@@ -3,16 +3,11 @@ import time
 import unicodedata
 from pathlib import Path
 
-import pytest
-
 from hackwatch.config import SaveDir
 from hackwatch.saves import (
-    apply_renames,
     backup_saves,
     find_save_files,
-    plan_renames,
     recently_played,
-    undo_renames,
 )
 
 STEM = "Pokémon Unbound (v2.1.1.1)"
@@ -60,34 +55,7 @@ def test_backup_copies(tmp_path):
     assert save.exists()
 
 
-def test_rename_skips_non_rename_dirs(tmp_path):
-    keep = tmp_path / "azahar"
-    keep.mkdir()
-    save = touch(keep / f"{STEM}.sav")
-    dirs = [SaveDir(keep, False)]
-    assert plan_renames([save], STEM, "New", dirs) == []
-
-
-def test_rename_and_undo(tmp_path):
-    files = [touch(tmp_path / f"{STEM}.srm"), touch(tmp_path / f"{STEM}.state.auto")]
-    pairs = plan_renames(files, STEM, "Pokémon Unbound (v2.2)", [SaveDir(tmp_path, True)])
-    apply_renames(pairs)
-    assert sorted(p.name for p in tmp_path.iterdir()) == [
-        "Pokémon Unbound (v2.2).srm",
-        "Pokémon Unbound (v2.2).state.auto",
-    ]
-    undo_renames(pairs)
-    assert sorted(p.name for p in tmp_path.iterdir()) == [f"{STEM}.srm", f"{STEM}.state.auto"]
-
-
-def test_rename_target_exists_raises(tmp_path):
-    save = touch(tmp_path / f"{STEM}.srm")
-    touch(tmp_path / "New.srm")
-    with pytest.raises(FileExistsError):
-        plan_renames([save], STEM, "New", [SaveDir(tmp_path, True)])
-
-
-def test_find_recent_files_only_from_non_rename_dirs(tmp_path):
+def test_find_recent_files_skips_dirs_named_after_the_rom(tmp_path):
     from hackwatch.saves import find_recent_files
 
     title = tmp_path / "title" / "data"

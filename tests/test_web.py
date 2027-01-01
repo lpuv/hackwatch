@@ -5,7 +5,6 @@ from conftest import bps_step, make_hack
 from hackwatch.config import Config
 from hackwatch.installer import PLAYING, InstallResult
 from hackwatch.notify import Notifier
-from hackwatch.syncthing import Syncthing
 from hackwatch.web import create_app
 
 
@@ -91,20 +90,6 @@ def test_index_lists_pending(settings, store):
 def test_unknown_token_404(settings, store):
     client, _, _ = app_for(settings, store, ok_install)
     assert client.get("/u/nope").status_code == 404
-
-
-def test_syncthing_reads_apikey(tmp_path):
-    config = tmp_path / "config.xml"
-    config.write_text("<configuration><gui><apikey>abc</apikey></gui></configuration>")
-
-    def handler(request):
-        assert request.headers["X-API-Key"] == "abc"
-        assert request.url.params["folder"] == "roms"
-        return httpx.Response(200, json={"completion": 99.5})
-
-    syncthing = Syncthing("http://st", config, httpx.Client(transport=httpx.MockTransport(handler)))
-    assert syncthing.api_key == "abc"
-    assert syncthing.completion("roms", "DEV") == 99.5
 
 
 def test_pushover_payload():

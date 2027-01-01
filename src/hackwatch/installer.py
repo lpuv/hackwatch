@@ -1,4 +1,4 @@
-"""Swap the approved ROM into the synced library without losing saves."""
+"""Swap the approved ROM into the library without losing saves."""
 
 from __future__ import annotations
 
@@ -13,13 +13,10 @@ from pathlib import Path
 
 from hackwatch.config import Hack, Settings
 from hackwatch.saves import (
-    apply_renames,
     backup_saves,
     find_recent_files,
     find_save_files,
-    plan_renames,
     recently_played,
-    undo_renames,
 )
 from hackwatch.store import Pending, Store
 
@@ -35,8 +32,9 @@ class InstallResult:
     new_file: str | None = None
 
 
-def rom_name(hack: Hack, version: str) -> str:
-    return f"{hack.title} (v{version}).{hack.ext}"
+def rom_name(hack: Hack, installed: str | None) -> str:
+    """The installed file's name, whatever the version: RomM, Amber and saves all follow it."""
+    return f"{Path(installed).stem if installed else hack.title}.{hack.ext}"
 
 
 def _find(folder: Path, name: str | None) -> Path | None:
@@ -51,7 +49,7 @@ def _find(folder: Path, name: str | None) -> Path | None:
 
 
 def _copy_synced(src: Path, dest: Path) -> None:
-    # syncthing always ignores .syncthing.*.tmp, so it never sends a half-written rom
+    # syncthing always ignores .syncthing.*.tmp, if the library is synced
     tmp = dest.with_name(f".syncthing.hackwatch-{secrets.token_hex(4)}.tmp")
     try:
         with open(src, "rb") as s, open(tmp, "wb") as d:
@@ -75,16 +73,16 @@ def install(
     folder = settings.roms_dir / hack.platform
     old_name = store.installed_file(hack.id) or hack.installed_file
     old_path = _find(folder, old_name)
-    old_stem = Path(old_name).stem if old_name else None
     version = pending.versions[hack.chain[-1].id]
-    new_name = rom_name(hack, version)
+    # the name on disk wins: its accents may be stored differently (NFD)
+    new_name = rom_name(hack, old_path.name if old_path else old_name)
     new_path = folder / new_name
 
     # a save dir may be the rom folder itself (nds .sav beside the rom): never treat roms as saves
     rom_names = {unicodedata.normalize("NFC", n) for n in (old_name, new_name) if n}
     saves = [
         p
-        for p in (find_save_files(old_stem, hack.saves) if old_stem else [])
+        for p in (find_save_files(Path(old_name).stem, hack.saves) if old_name else [])
         if unicodedata.normalize("NFC", p.name) not in rom_names
         and not (old_path is not None and p == old_path)
     ]
@@ -94,32 +92,22 @@ def install(
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
     backup_saves(saves, settings.data_dir / "save-backups" / hack.id / stamp)
 
-    archived: Path | None = None
-    renames: list[tuple[Path, Path]] = []
     created_new = False
     try:
         folder.mkdir(parents=True, exist_ok=True)
         if old_path is not None:
-            archived = settings.data_dir / "archive" / hack.id / old_path.name
+            # every version has the same file name, so each gets its own folder
+            archived = settings.data_dir / "archive" / hack.id / stamp / old_path.name
             archived.parent.mkdir(parents=True, exist_ok=True)
-            if old_path.name == new_name:
-                # same file name: keep a copy, the new rom replaces it in place
-                shutil.copy2(old_path, archived)
-                archived = None
-            else:
-                shutil.move(old_path, archived)
+            shutil.copy2(old_path, archived)
         created_new = not new_path.exists()
         _copy_synced(staged, new_path)
-        if old_stem and unicodedata.normalize("NFC", old_stem) != Path(new_name).stem:
-            renames = plan_renames(saves, old_stem, Path(new_name).stem, hack.saves)
-            apply_renames(renames)
+        if old_path is not None and old_path != new_path:
+            old_path.unlink()  # same name, different extension
     except Exception as exc:
         log.exception("install of %s failed, rolling back", hack.id)
-        undo_renames(renames)
         if created_new:
             new_path.unlink(missing_ok=True)
-        if archived is not None and archived.exists() and old_path is not None:
-            shutil.move(archived, old_path)
         return InstallResult(False, f"Update failed and was rolled back: {exc}")
 
     store.set_installed(hack.id, pending.versions, new_name)

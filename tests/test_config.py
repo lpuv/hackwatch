@@ -30,3 +30,13 @@ def test_missing_pushover_env_raises(monkeypatch):
     monkeypatch.delenv("PUSHOVER_USER", raising=False)
     with pytest.raises(ConfigError, match="PUSHOVER_TOKEN"):
         load_config(EXAMPLE)
+
+
+def test_old_rename_key_still_works(pushover_env, tmp_path):
+    path = tmp_path / "hacks.yaml"
+    path.write_text(
+        EXAMPLE.read_text(encoding="utf-8").replace("by_rom_name:", "rename:"), encoding="utf-8"
+    )
+    hacks = {hack.id: hack for hack in load_config(path).hacks}
+    assert not hacks["y-legacy"].saves[0].by_rom_name
+    assert hacks["unbound"].saves[0].by_rom_name

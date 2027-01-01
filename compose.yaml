@@ -12,4 +12,3 @@ services:
       - ${ROMS_DIR}:${ROMS_DIR}
       - ${SAVES_DIR}:${SAVES_DIR}
       - ${DATA_DIR}:${DATA_DIR}
-      - ${SYNCTHING_CONFIG}:/syncthing/config.xml:ro

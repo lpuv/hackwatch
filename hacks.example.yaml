@@ -8,11 +8,6 @@ settings:
   check_interval_hours: 6
   guard_minutes: 15
   renotify_hours: 24
-  syncthing:
-    url: http://127.0.0.1:8384
-    config: /syncthing/config.xml
-    folder: your-roms-folder-id
-    device: YOUR-HANDHELD-DEVICE-ID
 
 hacks:
   - id: y-legacy
@@ -32,7 +27,7 @@ hacks:
     saves:
       # patched build runs under its own title id 000400000E4C3200
       - path: /data/saves/azahar/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/0e4c3200/data
-        rename: false
+        by_rom_name: false
 
   - id: bb2-definitive
     title: Pokemon Boundless Black 2 Definitive
