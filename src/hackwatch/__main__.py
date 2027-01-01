@@ -15,7 +15,6 @@ from hackwatch.notify import Notifier
 from hackwatch.romm import RomM
 from hackwatch.sources import make_client
 from hackwatch.store import Store
-from hackwatch.syncthing import Syncthing
 from hackwatch.web import create_app
 
 
@@ -36,7 +35,6 @@ def main() -> None:
 
     client = make_client()
     notifier = Notifier(settings.pushover_token, settings.pushover_user, client)
-    syncthing = Syncthing(settings.syncthing_url, settings.syncthing_config, client)
 
     romm = (
         RomM(settings.romm_url, settings.romm_token, client)
@@ -46,7 +44,7 @@ def main() -> None:
 
     def after_install(hack, pending, result):
         start_background(
-            lambda: finish_install(settings, syncthing, notifier, romm, hack, pending, result),
+            lambda: finish_install(settings, notifier, romm, hack, pending, result),
             f"finish-{hack.id}",
         )
 

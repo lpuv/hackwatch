@@ -138,7 +138,7 @@ def create_app(
         store.set_status(token, "done", result.message)
         if after_install:
             after_install(hack, pending, result)
-        message = f"{result.message} Syncing to your handheld now; you'll get a notification."
+        message = f"{result.message} You'll get a notification when it's ready to download."
         return page(request, store.get_pending(token), hack, message)
 
     @app.post("/u/{token}/later", response_class=HTMLResponse)

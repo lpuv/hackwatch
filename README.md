@@ -7,13 +7,12 @@ You get a Pushover notification with a link to a small approval page. Tap **Upda
 1. refuses if a save for that game changed in the last 15 minutes, since you're probably playing
 2. backs up the saves
 3. archives the old ROM
-4. installs `Title (vX.Y).ext` into your library
-5. renames the saves to match
-6. tells you when Syncthing has the new file on your handheld
+4. installs the new one under the same file name, so saves and RomM entries stay linked
+5. tells you when RomM has it, ready to download on your handheld
 
 If anything fails, it rolls back.
 
-Built for a library synced to a handheld with Syncthing, with RomM reading the same folder.
+Built for a RomM library, with a handheld that downloads games from RomM (e.g. Cocoon's Amber) and syncs its saves folders back with Syncthing. The playing check and the save backups read those folders.
 
 ## What it can follow
 
@@ -32,20 +31,19 @@ See `hacks.example.yaml` for every option.
 
 ## Deploy
 
-1. Copy `hacks.example.yaml` to `$DATA_DIR/hacks.yaml` and set the paths and your Syncthing folder and device IDs.
+1. Copy `hacks.example.yaml` to `$DATA_DIR/hacks.yaml` and set the paths.
 2. Put clean base ROMs in `$DATA_DIR/bases/`, named as in the config.
 3. Create `.env` next to `compose.yaml`:
 
    ```sh
-   PUID=1000                 # owner of your synced library
+   PUID=1000                 # owner of your library
    PGID=1000
    ROMS_DIR=/path/to/roms
    SAVES_DIR=/path/to/saves
    DATA_DIR=/path/to/hackwatch-data
-   SYNCTHING_CONFIG=/path/to/syncthing/config.xml
    PUSHOVER_TOKEN=...
    PUSHOVER_USER=...
-   # optional: rescan RomM and leave a version note on the game
+   # optional: rescan RomM, leave a version note on the game and say when it's ready
    ROMM_URL=http://127.0.0.1:8080
    ROMM_TOKEN=...            # client token with roms.read, roms.user.write, tasks.run
    ```

@@ -1,8 +1,9 @@
+import hashlib
 import random
 
 from conftest import bps_step, make_hack, publish, write_base
 from hackwatch.config import Config
-from hackwatch.loop import run_checks, watch_sync
+from hackwatch.loop import finish_install, run_checks
 from patchgen import make_bps
 
 
@@ -74,43 +75,6 @@ def test_later_renotifies_after_interval(settings, store, web):
     assert len(notifier.sent) == 2
 
 
-class FakeSync:
-    def __init__(self, values):
-        self.values = list(values)
-
-    def completion(self, folder, device):
-        value = self.values.pop(0)
-        if isinstance(value, Exception):
-            raise value
-        return value
-
-
-def test_watch_sync_notifies_when_complete(settings):
-    notifier = FakeNotifier()
-    watch_sync(
-        settings,
-        FakeSync([40.0, OSError("blip"), 100.0]),
-        notifier,
-        "Monomyth v1.1",
-        sleep=lambda s: None,
-    )
-    assert notifier.sent[0]["title"] == "Monomyth v1.1 is ready on your handheld"
-
-
-def test_watch_sync_gives_up(settings):
-    notifier = FakeNotifier()
-    clock = iter(range(0, 10**9, 3600))
-    watch_sync(
-        settings,
-        FakeSync([10.0] * 20),
-        notifier,
-        "Monomyth v1.1",
-        sleep=lambda s: None,
-        clock=lambda: next(clock),
-    )
-    assert "still syncing" in notifier.sent[0]["title"]
-
-
 def _installed(settings):
     from hackwatch.installer import InstallResult
     from hackwatch.store import Pending
@@ -124,37 +88,36 @@ def _installed(settings):
 
 
 class FakeRomM:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, found=True):
+        self.calls, self.found = [], found
 
     def record_install(self, *args, **kwargs):
         self.calls.append(args)
+        return self.found
 
 
-def test_finish_install_tells_romm_then_watches_sync(settings):
-    from hackwatch.loop import finish_install
-
+def test_finish_install_says_ready_once_romm_has_it(settings):
     hack, pending, result = _installed(settings)
     romm, notifier = FakeRomM(), FakeNotifier()
-    finish_install(
-        settings, FakeSync([100.0]), notifier, romm, hack, pending, result, sleep=lambda s: None
-    )
-    import hashlib
-
+    finish_install(settings, notifier, romm, hack, pending, result)
     sha1 = hashlib.sha1(b"rom").hexdigest()
     assert romm.calls == [("gba", sha1, "Pokémon Monomyth", "1.1", "notes")]
-    assert notifier.sent[0]["title"] == "Pokémon Monomyth v1.1 is ready on your handheld"
+    assert [s["title"] for s in notifier.sent] == ["Pokémon Monomyth v1.1 is ready to download"]
 
 
-def test_no_romm_config_skips(settings):
-    from hackwatch.loop import finish_install
-
+def test_finish_install_warns_when_romm_never_shows_it(settings):
     hack, pending, result = _installed(settings)
     notifier = FakeNotifier()
-    finish_install(
-        settings, FakeSync([100.0]), notifier, None, hack, pending, result, sleep=lambda s: None
-    )
+    finish_install(settings, notifier, FakeRomM(found=False), hack, pending, result)
     assert len(notifier.sent) == 1
+    assert "RomM doesn't show it yet" in notifier.sent[0]["title"]
+
+
+def test_finish_install_without_romm(settings):
+    hack, pending, result = _installed(settings)
+    notifier = FakeNotifier()
+    finish_install(settings, notifier, None, hack, pending, result)
+    assert [s["title"] for s in notifier.sent] == ["Pokémon Monomyth v1.1 is installed"]
 
 
 def test_renotify_error_does_not_escape(settings, store, web):

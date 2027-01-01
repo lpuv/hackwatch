@@ -26,10 +26,6 @@ class Settings:
     check_interval_hours: float
     guard_minutes: int
     renotify_hours: float
-    syncthing_url: str
-    syncthing_config: Path
-    syncthing_folder: str
-    handheld_device_id: str
     pushover_token: str
     pushover_user: str
     romm_url: str | None = None
@@ -53,7 +49,7 @@ class Step:
 @dataclass(slots=True)
 class SaveDir:
     path: Path
-    rename: bool
+    by_rom_name: bool  # false when the emulator names saves itself (azahar: title id)
 
 
 @dataclass(slots=True)
@@ -83,7 +79,6 @@ def _env(name: str) -> str:
 
 
 def _settings(raw: dict[str, Any]) -> Settings:
-    sync = raw.get("syncthing", {})
     return Settings(
         data_dir=Path(raw["data_dir"]),
         roms_dir=Path(raw["roms_dir"]),
@@ -92,15 +87,16 @@ def _settings(raw: dict[str, Any]) -> Settings:
         check_interval_hours=float(raw.get("check_interval_hours", 6)),
         guard_minutes=int(raw.get("guard_minutes", 15)),
         renotify_hours=float(raw.get("renotify_hours", 24)),
-        syncthing_url=str(sync.get("url", "http://127.0.0.1:8384")).rstrip("/"),
-        syncthing_config=Path(sync.get("config", "/syncthing/config.xml")),
-        syncthing_folder=str(sync.get("folder", "")),
-        handheld_device_id=str(sync.get("device", "")),
         pushover_token=_env("PUSHOVER_TOKEN"),
         pushover_user=_env("PUSHOVER_USER"),
         romm_url=os.environ.get("ROMM_URL") or None,
         romm_token=os.environ.get("ROMM_TOKEN") or None,
     )
+
+
+def _save_dir(raw: dict[str, Any]) -> SaveDir:
+    # "rename" is what configs from before file names were kept call it
+    return SaveDir(Path(raw["path"]), bool(raw.get("by_rom_name", raw.get("rename", True))))
 
 
 def _hack(raw: dict[str, Any]) -> Hack:
@@ -126,7 +122,7 @@ def _hack(raw: dict[str, Any]) -> Hack:
         ext=str(raw["ext"]).lstrip("."),
         mode=raw.get("mode", "auto"),
         chain=chain,
-        saves=[SaveDir(Path(s["path"]), bool(s.get("rename", True))) for s in raw.get("saves", [])],
+        saves=[_save_dir(s) for s in raw.get("saves", [])],
         installed_file=raw.get("installed_file"),
         installed_versions={
             str(k): str(v) for k, v in (raw.get("installed_versions") or {}).items()

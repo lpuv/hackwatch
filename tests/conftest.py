@@ -23,10 +23,6 @@ def settings(tmp_path) -> Settings:
         check_interval_hours=6,
         guard_minutes=15,
         renotify_hours=24,
-        syncthing_url="http://syncthing.test",
-        syncthing_config=tmp_path / "config.xml",
-        syncthing_folder="roms",
-        handheld_device_id="DEVICE",
         pushover_token="t",
         pushover_user="u",
     )

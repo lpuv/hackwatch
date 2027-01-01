@@ -1,4 +1,4 @@
-"""Periodic checks, notifications, and the post-install sync watch."""
+"""Periodic checks, notifications, and what happens after an install."""
 
 from __future__ import annotations
 
@@ -14,10 +14,6 @@ from hackwatch.stager import check_hack
 from hackwatch.store import Store
 
 log = logging.getLogger(__name__)
-
-SYNC_POLL_SECONDS = 60
-SYNC_GIVE_UP_SECONDS = 6 * 3600
-
 
 NOTES_IN_NOTIFICATION = 400
 
@@ -92,31 +88,6 @@ def _renotify(config: Config, store: Store, notifier, now: float) -> None:
             store.mark_notified(pending.token, now)
 
 
-def watch_sync(
-    settings: Settings,
-    syncthing,
-    notifier,
-    label: str,
-    sleep: Callable[[float], None] = time.sleep,
-    clock: Callable[[], float] = time.monotonic,
-) -> None:
-    """Wait for the handheld to have the ROMs folder fully synced, then say so."""
-    start = clock()
-    while clock() - start < SYNC_GIVE_UP_SECONDS:
-        try:
-            if syncthing.completion(settings.syncthing_folder, settings.handheld_device_id) >= 100:
-                notifier.send(f"{label} is ready on your handheld", "Synced. Have fun!")
-                return
-        except (httpx.HTTPError, OSError, RuntimeError, KeyError, ValueError) as exc:
-            # syncthing restarting or device offline: keep waiting
-            log.info("syncthing completion check failed: %s", exc)
-        sleep(SYNC_POLL_SECONDS)
-    notifier.send(
-        f"{label} is installed but still syncing",
-        "Your handheld hasn't finished syncing after 6 hours. Is it online?",
-    )
-
-
 def start_background(target: Callable[[], None], name: str) -> threading.Thread:
     thread = threading.Thread(target=target, name=name, daemon=True)
     thread.start()
@@ -134,7 +105,6 @@ def check_forever(config: Config, store: Store, client: httpx.Client, notifier) 
 
 def finish_install(
     settings: Settings,
-    syncthing,
     notifier,
     romm,
     hack: Hack,
@@ -142,13 +112,24 @@ def finish_install(
     result,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
-    """After an approved install: tell RomM (if configured), then wait for the sync."""
-    version = pending.versions[hack.chain[-1].id]
-    if romm is not None and result.new_file:
-        from hackwatch.checksums import file_digests
+    """After an approved install: wait for RomM (if configured) to have it, then say so."""
+    label = f"{hack.title} v{pending.versions[hack.chain[-1].id]}"
+    if romm is None or not result.new_file:
+        notifier.send(f"{label} is installed", "It's in your library.")
+        return
+    from hackwatch.checksums import file_digests
 
-        path = settings.roms_dir / hack.platform / result.new_file
-        romm.record_install(
-            hack.platform, file_digests(path).sha1, hack.title, version, pending.notes, sleep=sleep
+    path = settings.roms_dir / hack.platform / result.new_file
+    version = pending.versions[hack.chain[-1].id]
+    if romm.record_install(
+        hack.platform, file_digests(path).sha1, hack.title, version, pending.notes, sleep=sleep
+    ):
+        notifier.send(
+            f"{label} is ready to download",
+            "On your handheld, archive the game, then launch it to download the new version.",
         )
-    watch_sync(settings, syncthing, notifier, f"{hack.title} v{version}", sleep=sleep)
+    else:
+        notifier.send(
+            f"{label} is installed, but RomM doesn't show it yet",
+            "Run a quick scan in RomM before downloading it on your handheld.",
+        )
